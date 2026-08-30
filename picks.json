@@ -257,6 +257,9 @@
       "R6-M1": "PEGULA, Jessica USA",
       "R6-M2": "OSAKA, Naomi JPN",
       "R7-M1": "PEGULA, Jessica USA"
-    }
-  }
+    },
+    "Men's singles_locked": true,
+    "Women's singles_locked": true
+  },
+  "Men's singles_locked": true
 }

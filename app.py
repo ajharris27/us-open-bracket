@@ -728,6 +728,17 @@ st.markdown(
             display: none;
         }
 
+        /* Lock banner */
+        .draw-locked-banner {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            color: #856404;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            margin-bottom: 1rem;
+            font-weight: 600;
+        }
+
         @media (max-width: 900px) {
             .app-banner h1 {
                 font-size: 1.65rem;
@@ -835,6 +846,22 @@ st.subheader(draw["tournament"])
 )
 
 
+# --- Per-player lock helpers ---
+
+def is_player_draw_locked(player, draw_name):
+    player_data = all_picks.get(player, {})
+    key = f"{draw_name}_locked"
+    return bool(player_data.get(key, False))
+
+
+def lock_player_draw(player, draw_name):
+    if player not in all_picks:
+        all_picks[player] = {}
+    key = f"{draw_name}_locked"
+    all_picks[player][key] = True
+    save_all_picks(all_picks)
+
+
 with make_picks_tab:
     st.markdown(f"## Make picks — {active_player}")
     st.caption(
@@ -842,46 +869,69 @@ with make_picks_tab:
         "A later match unlocks after both earlier winners are selected."
     )
 
+    # Lock banner (per player, per draw)
+    if is_player_draw_locked(active_player, draw_name):
+        st.markdown(
+            '<div class="draw-locked-banner">⚠️ Your picks for this draw are locked. No more changes allowed.</div>',
+            unsafe_allow_html=True,
+        )
+
+    # Lock button row
+    lock_col, spacer_col = st.columns([1, 3])
+    with lock_col:
+        if not is_player_draw_locked(active_player, draw_name):
+            if st.button("🔒 Lock my picks for this draw", key=f"lock-{active_player}-{draw_name}"):
+                lock_player_draw(active_player, draw_name)
+                st.rerun()
+        else:
+            st.info(f"Your {draw_name} picks are locked.")
+
     picker_col, draw_col = st.columns([1, 2])
 
     with picker_col:
         st.markdown("### Pick winners")
-        st.caption("Use the tabs to move through rounds.")
-
-        working_picks = dict(active_picks)
-
-        st.markdown("### Early rounds")
-        early_round_picks = render_picker_section(
-            draw,
-            working_picks,
-            active_player,
-            draw_name,
-            0,
-            2,
+        st.caption(
+            "Use the tabs to move through rounds."
         )
-        working_picks.update(early_round_picks)
 
-        st.markdown("### Middle rounds")
-        middle_round_picks = render_picker_section(
-            draw,
-            working_picks,
-            active_player,
-            draw_name,
-            2,
-            4,
-        )
-        working_picks.update(middle_round_picks)
+        if is_player_draw_locked(active_player, draw_name):
+            st.warning("Your picks for this draw are locked.")
+            working_picks = dict(active_picks)
+        else:
+            working_picks = dict(active_picks)
 
-        st.markdown("### Final stages")
-        final_round_picks = render_picker_section(
-            draw,
-            working_picks,
-            active_player,
-            draw_name,
-            4,
-            7,
-        )
-        working_picks.update(final_round_picks)
+            st.markdown("### Early rounds")
+            early_round_picks = render_picker_section(
+                draw,
+                working_picks,
+                active_player,
+                draw_name,
+                0,
+                2,
+            )
+            working_picks.update(early_round_picks)
+
+            st.markdown("### Middle rounds")
+            middle_round_picks = render_picker_section(
+                draw,
+                working_picks,
+                active_player,
+                draw_name,
+                2,
+                4,
+            )
+            working_picks.update(middle_round_picks)
+
+            st.markdown("### Final stages")
+            final_round_picks = render_picker_section(
+                draw,
+                working_picks,
+                active_player,
+                draw_name,
+                4,
+                7,
+            )
+            working_picks.update(final_round_picks)
 
         save_column, clear_column = st.columns(2)
 
@@ -890,6 +940,7 @@ with make_picks_tab:
                 "Save picks",
                 type="primary",
                 width="stretch",
+                disabled=is_player_draw_locked(active_player, draw_name),
             ):
                 all_picks.setdefault(active_player, {})[
                     draw_name
@@ -902,6 +953,7 @@ with make_picks_tab:
             if st.button(
                 "Clear this draw",
                 width="stretch",
+                disabled=is_player_draw_locked(active_player, draw_name),
             ):
                 all_picks.setdefault(active_player, {})[draw_name] = {}
                 save_all_picks(all_picks)
